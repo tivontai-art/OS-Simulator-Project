@@ -50,7 +50,7 @@ GitHub Pages 網址：https://tivontai-art.github.io/OS-Simulator-Project/
 2. Task 2 步驟驗證：手動測試無鎖交錯跟 Mutex 阻擋／喚醒的順序，確認每一步 reg 跟 counter 的數字都跟手算一樣，並多加了一個「無鎖安全交錯」按鈕來做對比。
 3. Task 3 輸入防呆與案例整理：初版連負數、小數和英文都能輸入照跑，後來改成嚴格限制只能輸 0 到 9999 的整數；測試預設按鈕時也發現原本案例 B 跟 C 重複了，最後精簡成保留經典對照跟 Belady's Anomaly 兩組，以及使用Antigravity修正逐步播放功能無法正常執行的問題。
 4. 頁面修正與最後測試：依自己整理的資料夾結構修改 index.html 的跳轉路徑，並用 Antigravity 進行整體功能測試，修正部分功能與Task 2及Task 3的畫面排版，確認三個模擬器、頁面互動與「返回首頁」都能正常顯示與運作，最後再次由我進行最後測試。
-5. 使用NotebookLM生成README後由我自行修改內容
+5. 使用NotebookLM生成README後由我自行確認及修改內容
 
 ## 參考資料
 
