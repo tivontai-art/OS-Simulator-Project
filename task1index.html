@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task 1｜CPU Scheduling 排程模擬器</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+      --err-border: #fca5a5;
+      --accent-bg: #eff6ff;
+      --accent-border: #bfdbfe;
+      --warn-bg: #fef9c3;
+      --warn-text: #854d0e;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #e2e8f0;
+      text-decoration: none;
+      background: #1e293b;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      border: 1px solid #334155;
+      transition: background 0.2s;
+    }
+    .back-btn:hover { background: #334155; color: #fff; }
+    header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    .badge {
+      font-size: 12px;
+      background: #2563eb;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .card-title {
+      margin: 0 0 14px;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    button:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+    button.active-toggle { background: #0f172a; color: #fff; border-color: #0f172a; }
+    button.preset { background: var(--accent-bg); color: #1e40af; border-color: var(--accent-border); }
+    button.preset:hover { background: #dbeafe; }
+    button.del-btn { padding: 4px 10px; font-size: 12px; color: #b91c1c; border-color: #fca5a5; background: #fef2f2; }
+
+    input[type="number"], select {
+      padding: 7px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+    }
+    input[type="number"] { width: 95px; }
+
+    .settings-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      margin-bottom: 14px;
+      padding: 12px 14px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .settings-bar label { font-size: 13px; font-weight: 700; color: var(--muted); margin-right: 6px; }
+
+    .error-banner {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--err-bg);
+      color: var(--err-text);
+      border: 1px solid var(--err-border);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* 表格 */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: center;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { background: #f1f5f9; font-weight: 700; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+
+    /* 播放控制列 */
+    .playback-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+    .step-indicator { font-size: 14px; font-weight: 700; color: var(--primary); }
+
+    /* Ready Queue 與 CPU 即時狀態 */
+    .live-grid {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 768px) {
+      .live-grid { grid-template-columns: 1fr; }
+    }
+    .live-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: #f8fafc;
+    }
+    .live-title { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+    .cpu-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 90px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff;
+      background: #94a3b8;
+    }
+    .queue-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      min-height: 44px;
+    }
+    .p-chip {
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    /* Gantt Chart */
+    .gantt-wrap {
+      overflow-x: auto;
+      padding: 10px 4px 6px;
+      margin-bottom: 16px;
+    }
+    .gantt-track {
+      display: flex;
+      min-width: 480px;
+    }
+    .gantt-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+    .gantt-bar {
+      width: 100%;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      border-right: 2px solid #fff;
+      border-radius: 4px;
+    }
+    .gantt-bar.idle {
+      background: #e2e8f0;
+      color: #475569;
+      border-right: 2px solid #fff;
+    }
+    .gantt-times {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+      font-weight: 600;
+    }
+
+    /* 統計指標 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .stat-card .label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .stat-card .value { font-size: 22px; font-weight: 800; margin-top: 2px; color: var(--primary); }
+
+    /* 三演算法比較卡片 */
+    .compare-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+      background: #fafafa;
+    }
+    .compare-item.winner {
+      border: 2px solid #16a34a;
+      background: #f0fdf4;
+    }
+    .compare-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .win-badge {
+      display: inline-block;
+      background: #16a34a;
+      color: #fff;
+      font-size: 12px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+    }
+    .win-badge.turnaround {
+      background: #0284c7;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="back-btn" href="./index.html">← 返回首頁</a>
+    <h1>Task 1｜CPU Scheduling 排程模擬器</h1>
+    <span class="badge">FCFS · SJF · RR</span>
+  </header>
+
+  <main>
+    <!-- 參數設定區 -->
+    <section class="card">
+      <div class="card-title">
+        <span>1. 程序參數設定與模式切換</span>
+        <div class="btn-row">
+          <button id="modeSingleBtn" class="active-toggle" onclick="setViewMode('single')">單一演算法時間軸</button>
+          <button id="modeCompareBtn" onclick="setViewMode('compare')">三演算法同步對決</button>
+        </div>
+      </div>
+
+      <div class="settings-bar">
+        <div id="algoWrap">
+          <label for="algoSelect">排程演算法</label>
+          <select id="algoSelect" onchange="runAll(true)">
+            <option value="FCFS">FCFS（先來先做）</option>
+            <option value="SJF">SJF（最短工作優先｜非搶先）</option>
+            <option value="RR">RR（Round Robin 輪轉）</option>
+          </select>
+        </div>
+        <div>
+          <label for="quantumInput">RR Time Quantum（≥ 1）</label>
+          <input id="quantumInput" type="number" min="1" max="50" value="2" />
+        </div>
+        <div class="btn-row" style="margin-left:auto;">
+          <button onclick="addProcessRow()">＋ 新增程序</button>
+          <button class="preset" onclick="loadPreset(1)">案例 A：差異比較組</button>
+          <button class="preset" onclick="loadPreset(2)">案例 B：含 CPU 空閒與輪轉</button>
+        </div>
+      </div>
+
+      <div class="table-wrap" style="margin-bottom:14px;">
+        <table>
+          <thead>
+            <tr>
+              <th>程序名稱</th>
+              <th>Arrival Time（≥ 0 整數）</th>
+              <th>Burst Time（≥ 1 整數）</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="procInputBody"></tbody>
+        </table>
+      </div>
+
+      <div class="btn-row">
+        <button class="primary" onclick="runAll(true)">▶ 開始模擬（顯示完整結果）</button>
+        <button id="stepStartBtn" onclick="runAll(false)">⏭ 從 t = 0 開始單步動畫</button>
+      </div>
+
+      <div id="errorMsg" class="error-banner"></div>
+    </section>
+
+    <!-- 單一演算法視覺化區 -->
+    <section id="singleView" class="card">
+      <div class="card-title">
+        <span id="singleTitle">2. 排程動畫與 Gantt Chart</span>
+      </div>
+
+      <div class="playback-bar">
+        <div class="btn-row">
+          <button onclick="goToTick(0)">⏮ t = 0</button>
+          <button id="prevBtn" onclick="moveTick(-1)">◀ 上一秒</button>
+          <button id="nextBtn" onclick="moveTick(1)">下一秒 ▶</button>
+          <button id="playBtn" onclick="togglePlay()">⏯ 自動播放</button>
+          <button onclick="goToEnd()">⏭ 跳至結束</button>
+        </div>
+        <div class="step-indicator" id="tickIndicator">時間 t = 0</div>
+      </div>
+
+      <div class="live-grid">
+        <div class="live-box">
+          <div class="live-title">目前 CPU 執行中（Running）</div>
+          <div id="cpuLive"></div>
+        </div>
+        <div class="live-box">
+          <div class="live-title">就緒佇列排隊中（Ready Queue）</div>
+          <div class="queue-list" id="rqLive"></div>
+        </div>
+      </div>
+
+      <div style="font-size:13px; font-weight:700; color:var(--muted); margin-bottom:4px;">
+        Gantt Chart（甘特圖）
+      </div>
+      <div class="gantt-wrap" id="singleGantt"></div>
+
+      <div class="stats-grid" id="singleStats"></div>
+
+      <div style="font-size:13px; font-weight:700; color:var(--muted); margin-bottom:8px;">
+        各程序詳細指標
+      </div>
+      <div class="table-wrap" id="singleResultTable"></div>
+    </section>
+
+    <!-- 三演算法同步對決區 -->
+    <section id="compareView" class="card" style="display:none;">
+      <div class="card-title">
+        <span>2. FCFS vs. 非搶先 SJF vs. RR 同步對決</span>
+      </div>
+        <div id="predictBox" style="padding:14px 16px; background:var(--accent-bg); border:1px solid var(--accent-border); border-radius:10px; margin-bottom:14px;">
+        <div style="font-weight:700; font-size:14px; color:#1e40af; margin-bottom:8px;">
+          🎯 互動預測挑戰：以目前這組程序來看，你猜哪個演算法的「平均 Waiting Time」最短？
+        </div>
+        <div class="btn-row">
+          <button class="preset" onclick="submitPrediction('FCFS')">猜 FCFS</button>
+          <button class="preset" onclick="submitPrediction('SJF')">猜 SJF（非搶先）</button>
+          <button class="preset" onclick="submitPrediction('RR')">猜 RR</button>
+          <button onclick="submitPrediction('SKIP')" style="margin-left:auto;">跳過預測，直接顯示結果</button>
+        </div>
+        <div id="predictFeedback" style="margin-top:10px; font-size:14px; font-weight:700; display:none;"></div>
+      </div>
+      <div id="compareContainer"></div>
+    </section>
+  </main>
+
+  <script>
+    const COLORS = ["#2563eb", "#7c3aed", "#059669", "#d97706", "#db2777", "#0891b2", "#4f46e5", "#65a30d"];
+
+    let viewMode = "single"; // 'single' | 'compare'
+    let processRows = [
+      { id: "P1", arrival: 0, burst: 7 },
+      { id: "P2", arrival: 2, burst: 4 },
+      { id: "P3", arrival: 4, burst: 1 },
+      { id: "P4", arrival: 5, burst: 4 }
+    ];
+
+    let simResult = null;
+    let currentTickIdx = 0;
+    let playTimer = null;
+
+     let lastCompareResults = null;
+    let lastCompareQuantum = 2;
+
+    function renderCompare(results, quantum) {
+      lastCompareResults = results;
+      lastCompareQuantum = quantum;
+
+      // 重置預測區，先隱藏對決結果等使用者作答
+      const fb = document.getElementById("predictFeedback");
+      fb.style.display = "none";
+      fb.textContent = "";
+      document.getElementById("compareContainer").innerHTML =
+        `<div style="padding:20px; text-align:center; color:var(--muted); border:1px dashed var(--border); border-radius:10px;">請先點擊上方按鈕進行預測（或點「跳過預測」），即可揭曉三演算法完整對決結果。</div>`;
+    }
+
+    function submitPrediction(guess) {
+      if (!lastCompareResults) return;
+      const results = lastCompareResults;
+      const quantum = lastCompareQuantum;
+
+      const minWait = Math.min(...results.map(r => r.avgWaiting));
+      const minTurnaround = Math.min(...results.map(r => r.avgTurnaround));
+      const winners = results.filter(r => Math.abs(r.avgWaiting - minWait) < 1e-9).map(r => r.algo);
+
+      const fb = document.getElementById("predictFeedback");
+      fb.style.display = "block";
+      if (guess === "SKIP") {
+        fb.style.color = "#1e40af";
+        fb.textContent = `📊 本組平均等待時間最短為：${winners.join(" / ")}（${minWait.toFixed(2)}）。`;
+      } else if (winners.includes(guess)) {
+        fb.style.color = "#166534";
+        fb.textContent = `✅ 預測正確！${guess} 的平均等待時間最短（${minWait.toFixed(2)}）。`;
+      } else {
+        fb.style.color = "#991b1b";
+        fb.textContent = `💡 差一點！你猜的是 ${guess}，但本組實際上是 ${winners.join(" / ")} 最快（${minWait.toFixed(2)}）。`;
+      }
+
+      const container = document.getElementById("compareContainer");
+      container.innerHTML = results.map(res => {
+        const isBestWait = Math.abs(res.avgWaiting - minWait) < 1e-9;
+        const isBestTurnaround = Math.abs(res.avgTurnaround - minTurnaround) < 1e-9;
+        const isAnyBest = isBestWait || isBestTurnaround;
+        const label = res.algo === "RR" ? `RR（Time Quantum = ${quantum}）` : (res.algo === "SJF" ? "SJF（非搶先）" : "FCFS");
+        return `
+          <div class="compare-item ${isAnyBest ? "winner" : ""}">
+            <div class="compare-head">
+              <div>
+                <strong style="font-size:15px;">${label}</strong>
+                ${isBestWait ? `<span class="win-badge" style="margin-left:8px;">★ 平均等待時間最短</span>` : ""}
+                ${isBestTurnaround ? `<span class="win-badge turnaround" style="margin-left:6px;">★ 平均 Turnaround 最短</span>` : ""}
+              </div>
+              <div style="font-size:14px;">
+                平均 Waiting Time：<strong>${res.avgWaiting.toFixed(2)}</strong> ｜ 平均 Turnaround：<strong>${res.avgTurnaround.toFixed(2)}</strong>
+              </div>
+            </div>
+            <div class="gantt-wrap" style="margin-bottom:4px;">
+              ${renderGanttHtml(res.ticks, res.totalTime)}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function getColor(pid) {
+      if (pid === "IDLE") return null;
+      const num = parseInt(pid.replace("P", ""), 10) || 1;
+      return COLORS[(num - 1) % COLORS.length];
+    }
+
+    function renderInputTable() {
+      const tbody = document.getElementById("procInputBody");
+      tbody.innerHTML = processRows.map((p, idx) => `
+        <tr>
+          <td><strong>${p.id}</strong></td>
+          <td><input type="number" min="0" value="${p.arrival}" onchange="updateRow(${idx}, 'arrival', this.value)" /></td>
+          <td><input type="number" min="1" value="${p.burst}" onchange="updateRow(${idx}, 'burst', this.value)" /></td>
+          <td>
+            <button class="del-btn" onclick="removeRow(${idx})" ${processRows.length <= 1 ? "disabled" : ""}>刪除</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function updateRow(idx, field, val) {
+      processRows[idx][field] = val;
+    }
+
+    function addProcessRow() {
+      if (processRows.length >= 10) {
+        showError("最多支援 10 個程序。");
+        return;
+      }
+      clearError();
+      const nextNum = processRows.length + 1;
+      processRows.push({ id: `P${nextNum}`, arrival: 0, burst: 3 });
+      renderInputTable();
+    }
+
+    function removeRow(idx) {
+      if (processRows.length <= 1) return;
+      processRows.splice(idx, 1);
+      processRows.forEach((p, i) => p.id = `P${i + 1}`);
+      renderInputTable();
+      runAll(true);
+    }
+
+    function loadPreset(id) {
+      if (id === 1) {
+        processRows = [
+          { id: "P1", arrival: 0, burst: 7 },
+          { id: "P2", arrival: 2, burst: 4 },
+          { id: "P3", arrival: 4, burst: 1 },
+          { id: "P4", arrival: 5, burst: 4 }
+        ];
+        document.getElementById("quantumInput").value = 2;
+      } else {
+        processRows = [
+          { id: "P1", arrival: 1, burst: 5 },
+          { id: "P2", arrival: 3, burst: 3 },
+          { id: "P3", arrival: 10, burst: 4 },
+          { id: "P4", arrival: 11, burst: 2 }
+        ];
+        document.getElementById("quantumInput").value = 2;
+      }
+      renderInputTable();
+      runAll(true);
+    }
+
+    function showError(msg) {
+      const el = document.getElementById("errorMsg");
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    function clearError() {
+      const el = document.getElementById("errorMsg");
+      el.textContent = "";
+      el.style.display = "none";
+    }
+
+    function validateInputs() {
+      clearError();
+      const qRaw = String(document.getElementById("quantumInput").value).trim();
+      if (!/^\d+$/.test(qRaw) || parseInt(qRaw, 10) < 1 || parseInt(qRaw, 10) > 50) {
+        showError("輸入錯誤：RR Time Quantum 必須為 1 ～ 50 之間的正整數。");
+        return null;
+      }
+      const quantum = parseInt(qRaw, 10);
+
+      const procs = [];
+      for (let i = 0; i < processRows.length; i++) {
+        const aRaw = String(processRows[i].arrival).trim();
+        const bRaw = String(processRows[i].burst).trim();
+        if (!/^\d+$/.test(aRaw)) {
+          showError(`輸入錯誤：${processRows[i].id} 的 Arrival Time 必須為非負整數（≥ 0）。`);
+          return null;
+        }
+        if (!/^\d+$/.test(bRaw) || parseInt(bRaw, 10) < 1) {
+          showError(`輸入錯誤：${processRows[i].id} 的 Burst Time 必須為正整數（≥ 1）。`);
+          return null;
+        }
+        const arrival = parseInt(aRaw, 10);
+        const burst = parseInt(bRaw, 10);
+        if (arrival > 200 || burst > 100) {
+          showError(`輸入錯誤：數值過大（Arrival ≤ 200, Burst ≤ 100），請輸入合理範圍。`);
+          return null;
+        }
+        procs.push({
+          id: processRows[i].id,
+          idx: i,
+          arrival,
+          burst,
+          remaining: burst,
+          finishTime: 0,
+          turnaround: 0,
+          waiting: 0
+        });
+      }
+
+      return { procs, quantum };
+    }
+
+    function simulate(algo, rawProcs, quantum) {
+      const procs = rawProcs.map(p => ({ ...p }));
+      const readyQueue = [];
+      const ticks = [];
+      let running = null;
+      let justExpired = null;
+      let sliceUsed = 0;
+      let finishedCount = 0;
+      let t = 0;
+
+      while (finishedCount < procs.length) {
+        const arrivalsNow = procs
+          .filter(p => p.arrival === t)
+          .sort((a, b) => a.idx - b.idx);
+        arrivalsNow.forEach(p => readyQueue.push(p));
+
+        if (justExpired) {
+          readyQueue.push(justExpired);
+          justExpired = null;
+        }
+
+        if (!running && readyQueue.length > 0) {
+          if (algo === "FCFS" || algo === "RR") {
+            running = readyQueue.shift();
+          } else if (algo === "SJF") {
+            let bestIdx = 0;
+            for (let i = 1; i < readyQueue.length; i++) {
+              const a = readyQueue[i];
+              const b = readyQueue[bestIdx];
+              if (a.burst < b.burst || (a.burst === b.burst && (a.arrival < b.arrival || (a.arrival === b.arrival && a.idx < b.idx)))) {
+                bestIdx = i;
+              }
+            }
+            running = readyQueue.splice(bestIdx, 1)[0];
+          }
+          sliceUsed = 0;
+        }
+
+        ticks.push({
+          t,
+          runningId: running ? running.id : "IDLE",
+          readyQueueIds: readyQueue.map(p => p.id)
+        });
+
+        if (running) {
+          running.remaining--;
+          sliceUsed++;
+          if (running.remaining === 0) {
+            running.finishTime = t + 1;
+            running.turnaround = running.finishTime - running.arrival;
+            running.waiting = running.turnaround - running.burst;
+            finishedCount++;
+            running = null;
+            sliceUsed = 0;
+          } else if (algo === "RR" && sliceUsed === quantum) {
+            justExpired = running;
+            running = null;
+            sliceUsed = 0;
+          }
+        }
+
+        t++;
+      }
+
+      const avgWaiting = procs.reduce((sum, p) => sum + p.waiting, 0) / procs.length;
+      const avgTurnaround = procs.reduce((sum, p) => sum + p.turnaround, 0) / procs.length;
+
+      return {
+        algo,
+        procs,
+        ticks,
+        totalTime: t,
+        avgWaiting,
+        avgTurnaround
+      };
+    }
+
+    function compressGantt(ticksSubset) {
+      const blocks = [];
+      ticksSubset.forEach(tk => {
+        const last = blocks[blocks.length - 1];
+        if (last && last.id === tk.runningId && last.end === tk.t) {
+          last.end = tk.t + 1;
+        } else {
+          blocks.push({ id: tk.runningId, start: tk.t, end: tk.t + 1 });
+        }
+      });
+      return blocks;
+    }
+
+    function renderGanttHtml(ticksSubset, totalTimeRef) {
+      if (ticksSubset.length === 0) return `<div style="color:var(--muted); font-size:13px;">尚未開始</div>`;
+      const blocks = compressGantt(ticksSubset);
+      const denom = Math.max(totalTimeRef, 1);
+
+      return `
+        <div class="gantt-track">
+          ${blocks.map((b, idx) => {
+            const dur = b.end - b.start;
+            const pct = (dur / denom) * 100;
+            const color = getColor(b.id);
+            const barStyle = b.id === "IDLE" ? "" : `background:${color};`;
+            return `
+              <div class="gantt-block" style="flex: 0 0 ${pct}%; min-width: 38px;">
+                <div class="gantt-bar ${b.id === "IDLE" ? "idle" : ""}" style="${barStyle}">${b.id}</div>
+                <div class="gantt-times">
+                  <span>${b.start}</span>
+                  ${idx === blocks.length - 1 ? `<span>${b.end}</span>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    function setViewMode(mode) {
+      stopPlay();
+      viewMode = mode;
+      document.getElementById("modeSingleBtn").classList.toggle("active-toggle", mode === "single");
+      document.getElementById("modeCompareBtn").classList.toggle("active-toggle", mode === "compare");
+      document.getElementById("algoWrap").style.display = mode === "single" ? "block" : "none";
+      document.getElementById("stepStartBtn").style.display = mode === "single" ? "inline-block" : "none";
+      document.getElementById("singleView").style.display = mode === "single" ? "block" : "none";
+      document.getElementById("compareView").style.display = mode === "compare" ? "block" : "none";
+      runAll(true);
+    }
+
+    function runAll(jumpToEnd) {
+      stopPlay();
+      const validated = validateInputs();
+      if (!validated) return;
+      const { procs, quantum } = validated;
+
+      if (viewMode === "single") {
+        const algo = document.getElementById("algoSelect").value;
+        document.getElementById("singleTitle").textContent =
+          `2. 排程動畫與 Gantt Chart（${algo}${algo === "RR" ? `, Q=${quantum}` : ""}）`;
+        simResult = simulate(algo, procs, quantum);
+        currentTickIdx = jumpToEnd ? simResult.ticks.length - 1 : 0;
+        renderSingleTick();
+      } else {
+        const fcfs = simulate("FCFS", procs, quantum);
+        const sjf = simulate("SJF", procs, quantum);
+        const rr = simulate("RR", procs, quantum);
+        renderCompare([fcfs, sjf, rr], quantum);
+      }
+    }
+
+    function renderSingleTick() {
+      if (!simResult || simResult.ticks.length === 0) return;
+      const tk = simResult.ticks[currentTickIdx];
+      const isFinished = currentTickIdx === simResult.ticks.length - 1;
+
+      document.getElementById("tickIndicator").textContent = isFinished
+        ? `時間 t = ${tk.t} → ${tk.t + 1}（模擬完成，總耗時 ${simResult.totalTime}）`
+        : `時間區間 [${tk.t}, ${tk.t + 1}) ／ 總時間 ${simResult.totalTime}`;
+
+      document.getElementById("prevBtn").disabled = currentTickIdx === 0;
+      document.getElementById("nextBtn").disabled = isFinished;
+
+      const cpuEl = document.getElementById("cpuLive");
+      if (tk.runningId === "IDLE") {
+        cpuEl.innerHTML = `<div class="cpu-chip" style="background:#cbd5e1; color:#334155;">IDLE（空閒）</div>`;
+      } else {
+        cpuEl.innerHTML = `<div class="cpu-chip" style="background:${getColor(tk.runningId)};">${tk.runningId}</div>`;
+      }
+
+      const rqEl = document.getElementById("rqLive");
+      if (tk.readyQueueIds.length === 0) {
+        rqEl.innerHTML = `<span style="color:var(--muted); font-size:13px;">目前 Ready Queue 為空</span>`;
+      } else {
+        rqEl.innerHTML = tk.readyQueueIds
+          .map(id => `<span class="p-chip" style="background:${getColor(id)};">${id}</span>`)
+          .join(" → ");
+      }
+
+      document.getElementById("singleGantt").innerHTML =
+        renderGanttHtml(simResult.ticks.slice(0, currentTickIdx + 1), simResult.totalTime);
+
+      document.getElementById("singleStats").innerHTML = `
+        <div class="stat-card"><div class="label">平均 Waiting Time</div><div class="value">${simResult.avgWaiting.toFixed(2)}</div></div>
+        <div class="stat-card"><div class="label">平均 Turnaround Time</div><div class="value">${simResult.avgTurnaround.toFixed(2)}</div></div>
+        <div class="stat-card"><div class="label">總完成時間（Makespan）</div><div class="value">${simResult.totalTime}</div></div>
+      `;
+
+      document.getElementById("singleResultTable").innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>程序</th>
+              <th>Arrival Time</th>
+              <th>Burst Time</th>
+              <th>Finish Time</th>
+              <th>Turnaround Time</th>
+              <th>Waiting Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${simResult.procs.map(p => `
+              <tr>
+                <td><span class="p-chip" style="background:${getColor(p.id)}; padding:2px 10px;">${p.id}</span></td>
+                <td>${p.arrival}</td>
+                <td>${p.burst}</td>
+                <td>${p.finishTime}</td>
+                <td>${p.turnaround}</td>
+                <td><strong>${p.waiting}</strong></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function moveTick(delta) {
+      stopPlay();
+      const next = currentTickIdx + delta;
+      if (simResult && next >= 0 && next < simResult.ticks.length) {
+        currentTickIdx = next;
+        renderSingleTick();
+      }
+    }
+
+    function goToTick(idx) {
+      stopPlay();
+      if (simResult && simResult.ticks.length > 0) {
+        currentTickIdx = idx;
+        renderSingleTick();
+      }
+    }
+
+    function goToEnd() {
+      stopPlay();
+      if (simResult && simResult.ticks.length > 0) {
+        currentTickIdx = simResult.ticks.length - 1;
+        renderSingleTick();
+      }
+    }
+
+    function togglePlay() {
+      if (playTimer) {
+        stopPlay();
+        return;
+      }
+      if (!simResult) return;
+      if (currentTickIdx >= simResult.ticks.length - 1) currentTickIdx = 0;
+      document.getElementById("playBtn").textContent = "⏸ 暫停播放";
+      playTimer = setInterval(() => {
+        if (currentTickIdx < simResult.ticks.length - 1) {
+          currentTickIdx++;
+          renderSingleTick();
+        } else {
+          stopPlay();
+        }
+      }, 650);
+    }
+
+    function stopPlay() {
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+      const btn = document.getElementById("playBtn");
+      if (btn) btn.textContent = "⏯ 自動播放";
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      renderInputTable();
+      runAll(true);
+    });
+  </script>
+</body>
+</html>
