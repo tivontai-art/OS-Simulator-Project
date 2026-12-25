@@ -2,8 +2,6 @@
 
 GitHub Pages 網址：https://tivontai-art.github.io/OS-Simulator-Project/
 
-作業系統彈性學習，把課本上的 CPU 排程、程序同步跟頁面置換做成三個可以直接在瀏覽器操作的網頁模擬器，希望能透過實際點按鈕跟看動畫，讓演算法跑起來的過程更好懂。
-
 ## 三個模擬器內容與操作
 
 ### Task 1：CPU Scheduling（CPU 排程）
