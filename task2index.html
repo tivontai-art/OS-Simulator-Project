@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task 2｜Process Synchronization 程序同步模擬器</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --ok-border: #86efac;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+      --err-border: #fca5a5;
+      --warn-bg: #fef9c3;
+      --warn-text: #854d0e;
+      --warn-border: #fde047;
+      --accent-bg: #eff6ff;
+      --accent-border: #bfdbfe;
+      --thread-a: #2563eb;
+      --thread-b: #7c3aed;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #e2e8f0;
+      text-decoration: none;
+      background: #1e293b;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      border: 1px solid #334155;
+      transition: background 0.2s;
+    }
+    .back-btn:hover { background: #334155; color: #fff; }
+    header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    .badge {
+      font-size: 12px;
+      background: #2563eb;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .card-title {
+      margin: 0 0 14px;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    button:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+    button.active-toggle { background: #0f172a; color: #fff; border-color: #0f172a; }
+    button.preset { background: var(--accent-bg); color: #1e40af; border-color: var(--accent-border); }
+    button.preset:hover:not(:disabled) { background: #dbeafe; }
+    button.danger-outline { color: #b91c1c; border-color: #fca5a5; background: #fef2f2; }
+    button.danger-outline:hover:not(:disabled) { background: #fee2e2; }
+
+    /* 狀態提示橫幅 */
+    .status-banner {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      border-left: 4px solid var(--primary);
+      background: var(--accent-bg);
+      color: #1e40af;
+      margin-bottom: 16px;
+    }
+    .status-banner.warn {
+      background: var(--warn-bg);
+      border-left-color: #ca8a04;
+      color: var(--warn-text);
+    }
+    .status-banner.error {
+      background: var(--err-bg);
+      border-left-color: #dc2626;
+      color: var(--err-text);
+    }
+    .status-banner.ok {
+      background: var(--ok-bg);
+      border-left-color: #16a34a;
+      color: var(--ok-text);
+    }
+
+    /* 共享資源與 Mutex 區 */
+    .shared-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 768px) {
+      .shared-grid { grid-template-columns: 1fr; }
+    }
+
+    .shared-box {
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      background: #f8fafc;
+      text-align: center;
+    }
+    .shared-label { font-size: 13px; font-weight: 700; color: var(--muted); }
+    .counter-val {
+      font-size: 44px;
+      font-weight: 800;
+      margin: 6px 0;
+      color: #0f172a;
+    }
+    .counter-sub { font-size: 12px; color: var(--muted); }
+
+    .mutex-box {
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .mutex-box.locked { border-color: #f59e0b; background: #fffbeb; }
+    .mutex-box.disabled-mode { opacity: 0.65; }
+
+    .mutex-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .lock-pill {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .lock-pill.free { background: var(--ok-bg); color: var(--ok-text); }
+    .lock-pill.held { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+    .lock-pill.off { background: #e2e8f0; color: #475569; }
+
+    .queue-box {
+      background: #fff;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-height: 40px;
+    }
+    .queue-chip {
+      background: var(--err-bg);
+      color: var(--err-text);
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    /* Thread 雙欄區 */
+    .threads-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 768px) {
+      .threads-grid { grid-template-columns: 1fr; }
+    }
+
+    .thread-card {
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      background: #fff;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .thread-card.active-cs {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+    }
+    .thread-card.blocked {
+      border-color: #ef4444;
+      background: #fffafa;
+    }
+    .thread-card.done {
+      border-color: #22c55e;
+      background: #f8fff9;
+    }
+
+    .thread-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .thread-name {
+      font-size: 17px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot-a { width: 10px; height: 10px; border-radius: 50%; background: var(--thread-a); display: inline-block; }
+    .dot-b { width: 10px; height: 10px; border-radius: 50%; background: var(--thread-b); display: inline-block; }
+
+    .state-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .state-READY { background: #e0f2fe; color: #0369a1; }
+    .state-BLOCKED { background: var(--err-bg); color: var(--err-text); }
+    .state-DONE { background: var(--ok-bg); color: var(--ok-text); }
+
+    .reg-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+    .reg-val { font-size: 20px; font-weight: 800; color: var(--primary); }
+
+    .steps-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 16px;
+      display: grid;
+      gap: 8px;
+    }
+    .step-item {
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fff;
+    }
+    .step-item.current {
+      border-color: var(--primary);
+      background: var(--accent-bg);
+      font-weight: 700;
+      color: #1e40af;
+    }
+    .step-item.completed {
+      background: #f1f5f9;
+      color: var(--muted);
+      text-decoration: line-through;
+    }
+
+    .exec-btn {
+      width: 100%;
+      padding: 11px;
+      font-size: 14px;
+    }
+
+    /* 執行紀錄表 */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+    th, td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { background: #f1f5f9; font-weight: 700; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    tr.row-lost { background: #fef2f2; color: #991b1b; font-weight: 600; }
+    tr.row-block { background: #fffbeb; color: #92400e; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="back-btn" href="./index.html">← 返回首頁</a>
+    <h1>Task 2｜Process Synchronization 程序同步模擬器</h1>
+    <span class="badge">Race Condition · Mutex</span>
+  </header>
+
+  <main>
+    <!-- 模式與劇本控制區 -->
+    <section class="card">
+      <div class="card-title">
+        <span>1. 同步模式設定與教學劇本</span>
+        <div class="btn-row">
+          <button id="modeNoLockBtn" class="active-toggle" onclick="switchMode('nolock')">🔓 無鎖模式（觀察 Lost Update）</button>
+          <button id="modeMutexBtn" onclick="switchMode('mutex')">🔒 Mutex 鎖定模式（確保同步）</button>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="danger-outline" onclick="resetSim()">↺ 重置模擬（counter = 0）</button>
+        <span style="color:var(--muted); font-size:12px; margin-left:4px;">一鍵教學劇本：</span>
+        <button class="preset" onclick="runDemo('lostUpdate')">▶ 自動重現 Lost Update（無鎖：0 → 1）</button>
+        <button class="preset" onclick="runDemo('mutexSafe')">▶ 自動驗證 Mutex 保護（有鎖：0 → 2）</button>
+	<button class="preset" onclick="runDemo('noLockLucky')">▶ 無鎖安全交錯（運氣好：0 → 2）</button>
+      </div>
+    </section>
+
+    <!-- 視覺化主舞台 -->
+    <section class="card">
+      <div class="card-title">
+        <span>2. 共享記憶體、Mutex 狀態與 Thread 交錯執行</span>
+      </div>
+
+      <div id="statusBanner" class="status-banner">
+        目前為「無鎖模式」。請自由點擊下方 Thread A 或 Thread B 逐步執行指令，觀察交錯順序如何影響 counter 結果。
+      </div>
+
+      <div class="shared-grid">
+        <div class="shared-box">
+          <div class="shared-label">共享記憶體變數（Shared Memory）</div>
+          <div class="counter-val" id="counterDisplay">0</div>
+          <div class="counter-sub" id="counterSub">初始值：0 ｜ 目標期望值（兩個 Thread 各加 1 次）：2</div>
+        </div>
+
+        <div class="mutex-box" id="mutexBox">
+          <div class="mutex-status-row">
+            <span style="font-weight:700; font-size:14px;">Mutex 互斥鎖狀態</span>
+            <span id="lockPill" class="lock-pill off">未啟用（無鎖模式）</span>
+          </div>
+          <div>
+            <div style="font-size:12px; font-weight:700; color:var(--muted); margin-bottom:4px;">
+              Waiting Queue（等待佇列）
+            </div>
+            <div class="queue-box" id="waitingQueueBox">
+              <span style="color:var(--muted);">目前無等待中的 Thread</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Thread A 與 Thread B 卡片 -->
+      <div class="threads-grid">
+        <div class="thread-card" id="cardA"></div>
+        <div class="thread-card" id="cardB"></div>
+      </div>
+    </section>
+
+    <!-- 執行步驟紀錄 -->
+    <section class="card">
+      <div class="card-title">
+        <span>3. 指令交錯執行紀錄（Execution Trace）</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:64px;">步驟</th>
+              <th style="width:100px;">Thread</th>
+              <th style="width:110px;">執行指令</th>
+              <th style="width:90px;">暫存器 reg</th>
+              <th style="width:100px;">共享 counter</th>
+              <th>執行說明 / OS 原理</th>
+            </tr>
+          </thead>
+          <tbody id="logBody">
+            <tr><td colspan="6" style="text-align:center; color:var(--muted);">尚未執行任何指令</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const NOLOCK_STEPS = [
+      { op: "LOAD",  desc: "LOAD  reg = counter" },
+      { op: "ADD",   desc: "ADD   reg = reg + 1" },
+      { op: "STORE", desc: "STORE counter = reg" }
+    ];
+
+    const MUTEX_STEPS = [
+      { op: "LOCK",   desc: "LOCK(mutex)" },
+      { op: "LOAD",   desc: "LOAD  reg = counter" },
+      { op: "ADD",    desc: "ADD   reg = reg + 1" },
+      { op: "STORE",  desc: "STORE counter = reg" },
+      { op: "UNLOCK", desc: "UNLOCK(mutex)" }
+    ];
+
+    let mode = "nolock"; // 'nolock' | 'mutex'
+    let counter = 0;
+    let counterVersion = 0;
+    let mutexOwner = null;
+    let waitingQueue = [];
+    let lostUpdateOccurred = false;
+    let demoTimer = null;
+    let stepLogs = [];
+
+    let threads = {};
+
+    function initState() {
+      counter = 0;
+      counterVersion = 0;
+      mutexOwner = null;
+      waitingQueue = [];
+      lostUpdateOccurred = false;
+      stepLogs = [];
+      threads = {
+        A: { id: "A", name: "Thread A", pc: 0, reg: null, status: "READY", loadedVersion: null },
+        B: { id: "B", name: "Thread B", pc: 0, reg: null, status: "READY", loadedVersion: null }
+      };
+    }
+
+    function stopDemo() {
+      if (demoTimer) {
+        clearInterval(demoTimer);
+        demoTimer = null;
+      }
+    }
+
+    function switchMode(newMode) {
+      stopDemo();
+      mode = newMode;
+      document.getElementById("modeNoLockBtn").classList.toggle("active-toggle", mode === "nolock");
+      document.getElementById("modeMutexBtn").classList.toggle("active-toggle", mode === "mutex");
+      resetSim();
+    }
+
+    function resetSim() {
+      stopDemo();
+      initState();
+      render();
+    }
+
+    function getStepsList() {
+      return mode === "mutex" ? MUTEX_STEPS : NOLOCK_STEPS;
+    }
+
+    function stepThread(tid) {
+      const t = threads[tid];
+      if (t.status === "DONE" || t.status === "BLOCKED") return;
+
+      const steps = getStepsList();
+      const currentInstr = steps[t.pc];
+      let note = "";
+      let rowType = "normal";
+
+      if (currentInstr.op === "LOCK") {
+        if (mutexOwner === null) {
+          mutexOwner = tid;
+          t.pc++;
+          note = `Thread ${tid} 成功取得 Mutex 鎖，進入 Critical Section。`;
+        } else {
+          t.status = "BLOCKED";
+          if (!waitingQueue.includes(tid)) waitingQueue.push(tid);
+          rowType = "block";
+          note = `Mutex 正由 Thread ${mutexOwner} 持有，Thread ${tid} 無法進入並被放入 Waiting Queue（Blocked）。`;
+        }
+      } else if (currentInstr.op === "LOAD") {
+        t.reg = counter;
+        t.loadedVersion = counterVersion;
+        t.pc++;
+        note = `從共享記憶體讀取 counter = ${counter} 至 Thread ${tid} 的暫存器 reg。`;
+      } else if (currentInstr.op === "ADD") {
+        t.reg = t.reg + 1;
+        t.pc++;
+        note = `Thread ${tid} 將暫存器數值加 1（reg 變為 ${t.reg}），此時尚未寫回共享記憶體。`;
+      } else if (currentInstr.op === "STORE") {
+        const prevCounter = counter;
+        const isLost = t.loadedVersion < counterVersion;
+        counter = t.reg;
+        counterVersion++;
+        t.pc++;
+
+        if (isLost) {
+          lostUpdateOccurred = true;
+          rowType = "lost";
+          note = `🚨 發生 Lost Update！Thread ${tid} 寫入過時計算結果 ${counter}，覆蓋了先前已更新的值（${prevCounter}），導致一次遞增遺失。`;
+        } else {
+          note = `Thread ${tid} 將 reg (${t.reg}) 寫回共享記憶體，counter 更新為 ${counter}。`;
+        }
+
+        if (t.pc >= steps.length) {
+          t.status = "DONE";
+        }
+      } else if (currentInstr.op === "UNLOCK") {
+        mutexOwner = null;
+        t.pc++;
+        t.status = "DONE";
+        if (waitingQueue.length > 0) {
+          const wokenId = waitingQueue.shift();
+          const wokenT = threads[wokenId];
+          mutexOwner = wokenId;
+          wokenT.status = "READY";
+          wokenT.pc++; // 喚醒並取得鎖，推進至 LOAD
+          note = `Thread ${tid} 釋放 Mutex，並喚醒 Waiting Queue 中的 Thread ${wokenId} 接手鎖定。`;
+        } else {
+          note = `Thread ${tid} 釋放 Mutex 鎖定並完成執行。`;
+        }
+      }
+
+      stepLogs.push({
+        step: stepLogs.length + 1,
+        tid,
+        op: currentInstr.op,
+        reg: t.reg === null ? "—" : t.reg,
+        counter,
+        note,
+        rowType
+      });
+
+      render();
+    }
+
+    function runDemo(type) {
+      stopDemo();
+      if (type === "lostUpdate") {
+        mode = "nolock";
+        document.getElementById("modeNoLockBtn").classList.add("active-toggle");
+        document.getElementById("modeMutexBtn").classList.remove("active-toggle");
+        initState();
+        render();
+        // 經典交錯順序：A:LOAD -> B:LOAD -> A:ADD -> B:ADD -> A:STORE -> B:STORE
+        const seq = ["A", "B", "A", "B", "A", "B"];
+        let idx = 0;
+        demoTimer = setInterval(() => {
+          if (idx < seq.length) {
+            stepThread(seq[idx++]);
+          } else {
+            stopDemo();
+          }
+        }, 750);
+      } else if (type === "mutexSafe") {
+        mode = "mutex";
+        document.getElementById("modeNoLockBtn").classList.remove("active-toggle");
+        document.getElementById("modeMutexBtn").classList.add("active-toggle");
+        initState();
+        render();
+        // 展示 B 嘗試搶鎖被擋進 Waiting Queue，A 完成釋放後 B 喚醒並正確算到 2
+        const seq = ["A", "B", "A", "A", "A", "A", "B", "B", "B", "B"];
+        let idx = 0;
+        demoTimer = setInterval(() => {
+          if (idx < seq.length) {
+            stepThread(seq[idx++]);
+          } else {
+            stopDemo();
+          }
+        }, 700);
+      } else if (type === "noLockLucky") {
+        mode = "nolock";
+        document.getElementById("modeNoLockBtn").classList.add("active-toggle");
+        document.getElementById("modeMutexBtn").classList.remove("active-toggle");
+        initState();
+        render();
+        // A 先完整做完 LOAD->ADD->STORE，B 才接著做，結果雖為 2 但仍屬無鎖風險
+        const seq = ["A", "A", "A", "B", "B", "B"];
+        let idx = 0;
+        demoTimer = setInterval(() => {
+          if (idx < seq.length) {
+            stepThread(seq[idx++]);
+          } else {
+            stopDemo();
+          }
+        }, 700);
+      }
+    }
+
+    function isInCriticalSection(t) {
+      if (mode === "nolock") {
+        return t.pc >= 1 && t.pc < 3;
+      }
+      return mutexOwner === t.id;
+    }
+
+    function render() {
+      // 更新共享 counter
+      document.getElementById("counterDisplay").textContent = counter;
+
+      // 更新 Mutex 視覺區
+      const mutexBox = document.getElementById("mutexBox");
+      const lockPill = document.getElementById("lockPill");
+      if (mode === "nolock") {
+        mutexBox.className = "mutex-box disabled-mode";
+        lockPill.className = "lock-pill off";
+        lockPill.textContent = "未啟用（無鎖模式）";
+      } else if (mutexOwner === null) {
+        mutexBox.className = "mutex-box";
+        lockPill.className = "lock-pill free";
+        lockPill.textContent = "🔓 Free（無人持有）";
+      } else {
+        mutexBox.className = "mutex-box locked";
+        lockPill.className = "lock-pill held";
+        lockPill.textContent = `🔒 Locked by Thread ${mutexOwner}`;
+      }
+
+      const qBox = document.getElementById("waitingQueueBox");
+      if (waitingQueue.length === 0) {
+        qBox.innerHTML = `<span style="color:var(--muted);">目前無等待中的 Thread</span>`;
+      } else {
+        qBox.innerHTML = waitingQueue.map(id => `<span class="queue-chip">Thread ${id} (Blocked)</span>`).join("");
+      }
+
+      // 更新狀態橫幅
+      const banner = document.getElementById("statusBanner");
+      const bothDone = threads.A.status === "DONE" && threads.B.status === "DONE";
+      const bothInCS = mode === "nolock" && isInCriticalSection(threads.A) && isInCriticalSection(threads.B);
+
+      if (lostUpdateOccurred) {
+        banner.className = "status-banner error";
+        banner.textContent = bothDone
+          ? `🚨 模擬完成，發生 Lost Update！兩個 Thread 皆執行完畢，但 counter 最終值僅為 ${counter}（預期應為 2）。`
+          : `🚨 偵測到 Lost Update！其中一個 Thread 的 STORE 覆蓋了另一個 Thread 剛更新的值，導致一次遞增遺失。`;
+      } else if (bothDone && counter === 2) {
+        banner.className = "status-banner ok";
+        banner.textContent = mode === "mutex"
+          ? `✅ 驗證成功（Mutex 模式）：透過互斥鎖保護 Critical Section，兩個 Thread 依序完成更新，counter 正確為 2！`
+          : `✅ 模擬完成：本次交錯順序未發生同時寫入衝突，counter 結果為 2。可點「自動重現 Lost Update」觀察衝突情況。`;
+      } else if (bothInCS) {
+        banner.className = "status-banner warn";
+        banner.textContent = `⚠️ Race Condition 警告：Thread A 與 Thread B 目前正同時處於 Critical Section（LOAD → STORE 之間），接下來寫回將發生覆寫！`;
+      } else {
+        banner.className = "status-banner";
+        banner.textContent = mode === "mutex"
+          ? `目前為「Mutex 鎖定模式」。只有取得鎖的 Thread 能存取 counter，另一方若嘗試 LOCK 將進入 Waiting Queue。`
+          : `目前為「無鎖模式」。請自由點擊下方 Thread A 或 Thread B 逐步執行指令，觀察交錯順序如何影響 counter 結果。`;
+      }
+
+      // 渲染 Thread A 與 B 卡片
+      renderThreadCard("A");
+      renderThreadCard("B");
+
+      // 渲染執行紀錄表
+      const logBody = document.getElementById("logBody");
+      if (stepLogs.length === 0) {
+        logBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted);">尚未執行任何指令</td></tr>`;
+      } else {
+        logBody.innerHTML = stepLogs.map(item => {
+          const cls = item.rowType === "lost" ? "row-lost" : (item.rowType === "block" ? "row-block" : "");
+          return `
+            <tr class="${cls}">
+              <td>#${item.step}</td>
+              <td><strong>Thread ${item.tid}</strong></td>
+              <td><code>${item.op}</code></td>
+              <td>${item.reg}</td>
+              <td><strong>${item.counter}</strong></td>
+              <td>${item.note}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+    }
+
+    function renderThreadCard(tid) {
+      const t = threads[tid];
+      const steps = getStepsList();
+      const card = document.getElementById(`card${tid}`);
+
+      let cardCls = "thread-card";
+      if (t.status === "BLOCKED") cardCls += " blocked";
+      else if (t.status === "DONE") cardCls += " done";
+      else if (isInCriticalSection(t)) cardCls += " active-cs";
+      card.className = cardCls;
+
+      const stateText = {
+        READY: "READY（可執行）",
+        BLOCKED: "BLOCKED（等待鎖）",
+        DONE: "DONE（已完成）"
+      }[t.status];
+
+      const stepsHtml = steps.map((st, idx) => {
+        let cls = "step-item";
+        let tag = "";
+        if (idx < t.pc) {
+          cls += " completed";
+          tag = "✓";
+        } else if (idx === t.pc && t.status !== "DONE") {
+          cls += " current";
+          tag = t.status === "BLOCKED" ? "⏳ 等待中" : "◀ 下一步";
+        }
+        return `<li class="${cls}"><code>${idx + 1}. ${st.desc}</code><span>${tag}</span></li>`;
+      }).join("");
+
+      const nextOp = t.pc < steps.length ? steps[t.pc].op : "";
+      let btnLabel = `▶ 執行 ${t.name} 下一步（${nextOp}）`;
+      let btnDisabled = false;
+      if (t.status === "DONE") {
+        btnLabel = `✓ ${t.name} 已完成`;
+        btnDisabled = true;
+      } else if (t.status === "BLOCKED") {
+        btnLabel = `🔒 等待 Mutex 釋放中...`;
+        btnDisabled = true;
+      }
+
+      card.innerHTML = `
+        <div class="thread-header">
+          <div class="thread-name">
+            <span class="${tid === "A" ? "dot-a" : "dot-b"}"></span>
+            ${t.name}
+          </div>
+          <span class="state-badge state-${t.status}">${stateText}</span>
+        </div>
+        <div class="reg-box">
+          <span>區域暫存器（Local Register <code>reg</code>）</span>
+          <span class="reg-val">${t.reg === null ? "—" : t.reg}</span>
+        </div>
+        <ul class="steps-list">${stepsHtml}</ul>
+        <button class="primary exec-btn" onclick="stepThread('${tid}')" ${btnDisabled ? "disabled" : ""}>
+          ${btnLabel}
+        </button>
+      `;
+    }
+
+    initState();
+    window.addEventListener("DOMContentLoaded", render);
+  </script>
+</body>
+</html>
