@@ -14,7 +14,7 @@ GitHub Pages 網址：https://tivontai-art.github.io/OS-Simulator-Project/
 ### Task 2：Process Synchronization（程序同步）
 模擬 Thread A 和 Thread B 一起修改同一個共享變數 counter（初值為 0）。支援「無鎖模式」和「Mutex 鎖定模式」，可以手動控制兩個 Thread 輪流執行 LOAD、ADD、STORE（加鎖模式會有 LOCK 和 UNLOCK）。
 
-操作時選好模式後，自己輪流按 Thread A 或 Thread B 的按鈕看兩個 Thread 怎麼搶資源；不想一步一步按的話，也可以直接點上方的一鍵劇本重現碰撞或排隊過程。
+操作時選好模式後，輪流按 Thread A 或 Thread B 的按鈕看兩個 Thread 怎麼搶資源；不想一步一步按的話，也可以直接點上方的一鍵劇本重現碰撞或排隊過程。
 
 ### Task 3：Page Replacement（頁面置換）
 輸入一串 Reference String（限 0 到 9999 的整數）跟 Frame 數量（1 到 8），支援 FIFO、LRU 和額外做的 Clock（Second-Chance）演算法，會列出每一步 Frame 裡裝了什麼頁，並統計 Page Hit 和 Page Fault 次數。
@@ -50,6 +50,7 @@ GitHub Pages 網址：https://tivontai-art.github.io/OS-Simulator-Project/
 2. Task 2 步驟驗證：手動測試無鎖交錯跟 Mutex 阻擋／喚醒的順序，確認每一步 reg 跟 counter 的數字都跟手算一樣，並多加了一個「無鎖安全交錯」按鈕來做對比。
 3. Task 3 輸入防呆與案例整理：初版連負數、小數和英文都能輸入照跑，後來改成嚴格限制只能輸 0 到 9999 的整數；測試預設按鈕時也發現原本案例 B 跟 C 重複了，最後精簡成保留經典對照跟 Belady's Anomaly 兩組，以及使用Antigravity修正逐步播放功能無法正常執行的問題。
 4. 頁面修正與最後測試：依自己整理的資料夾結構修改 index.html 的跳轉路徑，並用 Antigravity 進行整體功能測試，修正部分功能與Task 2及Task 3的畫面排版，確認三個模擬器、頁面互動與「返回首頁」都能正常顯示與運作，最後再次由我進行最後測試。
+5. 使用NotebookLM生成README後由我自行修改內容
 
 ## 參考資料
 
