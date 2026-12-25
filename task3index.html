@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task 3｜Page Replacement 頁面置換模擬器</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --hit-bg: #dcfce7;
+      --hit-text: #166534;
+      --hit-border: #86efac;
+      --fault-bg: #fee2e2;
+      --fault-text: #991b1b;
+      --fault-border: #fca5a5;
+      --accent-bg: #eff6ff;
+      --accent-border: #bfdbfe;
+      --warn-bg: #fef9c3;
+      --warn-text: #854d0e;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* 頂部導覽列 */
+    header {
+      background: #0f172a;
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #e2e8f0;
+      text-decoration: none;
+      background: #1e293b;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 14px;
+      border: 1px solid #334155;
+      transition: background 0.2s;
+    }
+    .back-btn:hover { background: #334155; color: #fff; }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .badge {
+      font-size: 12px;
+      background: #2563eb;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+
+    main {
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+
+    .card-title {
+      margin: 0 0 14px;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* 控制表單 */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1.2fr;
+      gap: 14px;
+    }
+    @media (max-width: 768px) {
+      .controls-grid { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--muted);
+    }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+    }
+    input:focus, select:focus {
+      outline: 2px solid #93c5fd;
+      border-color: var(--primary);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+      align-items: center;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    button:hover:not(:disabled) { background: #f8fafc; border-color: #cbd5e1; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+    button.preset {
+      background: var(--accent-bg);
+      color: #1e40af;
+      border-color: var(--accent-border);
+    }
+    button.preset:hover { background: #dbeafe; }
+
+    button.active-toggle {
+      background: #0f172a;
+      color: #fff;
+      border-color: #0f172a;
+    }
+
+    /* 錯誤訊息提示框 */
+    .error-banner {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--fault-bg);
+      color: var(--fault-text);
+      border: 1px solid var(--fault-border);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* 播放控制列 */
+    .playback-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+    .step-indicator {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    /* 置換原因提示氣泡 */
+    .reason-box {
+      padding: 12px 16px;
+      border-radius: 10px;
+      border-left: 4px solid var(--primary);
+      background: var(--accent-bg);
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+    .reason-box.hit {
+      background: var(--hit-bg);
+      border-left-color: #16a34a;
+      color: var(--hit-text);
+    }
+    .reason-box.fault {
+      background: var(--fault-bg);
+      border-left-color: #dc2626;
+      color: var(--fault-text);
+    }
+
+    /* 統計數據 */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .stat-card .label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .stat-card .value { font-size: 22px; font-weight: 800; margin-top: 2px; }
+    .stat-card.hit .value { color: #16a34a; }
+    .stat-card.fault .value { color: #dc2626; }
+
+    /* 即時 Frame 視覺化卡片 */
+    .frames-visual {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .frame-slot {
+      min-width: 100px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: #fff;
+      text-align: center;
+      position: relative;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .frame-slot.highlight-new {
+      border-color: #dc2626;
+      background: #fef2f2;
+      transform: translateY(-2px);
+    }
+    .frame-slot.highlight-hit {
+      border-color: #16a34a;
+      background: #f0fdf4;
+      transform: translateY(-2px);
+    }
+    .frame-slot.clock-pointer {
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+    }
+    .frame-label { font-size: 11px; color: var(--muted); font-weight: 700; }
+    .frame-page { font-size: 24px; font-weight: 800; margin: 4px 0; }
+    .frame-meta { font-size: 11px; color: var(--muted); }
+
+    /* 歷史步驟表格 */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: center;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      min-width: 54px;
+    }
+    th { background: #f1f5f9; font-weight: 700; color: var(--muted); }
+    td:last-child, th:last-child { border-right: none; }
+    tr:last-child td { border-bottom: none; }
+
+    .cell-hit { background: var(--hit-bg); color: var(--hit-text); font-weight: 700; }
+    .cell-fault { background: var(--fault-bg); color: var(--fault-text); font-weight: 700; }
+    .col-current { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+    /* 同步對照區 */
+    .compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      .compare-grid { grid-template-columns: 1fr; }
+    }
+    .compare-panel {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: #fafafa;
+    }
+    .compare-panel h3 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .diff-banner {
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--warn-bg);
+      color: var(--warn-text);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="back-btn" href="./index.html">← 返回首頁</a>
+    <h1>Task 3｜Page Replacement 頁面置換模擬器</h1>
+    <span class="badge">FIFO · LRU · Clock</span>
+  </header>
+
+  <main>
+    <!-- 參數設定區 -->
+    <section class="card">
+      <div class="card-title">
+        <span>1. 參數設定與測試案例（嚴格模式：僅限 0 ～ 9999 整數）</span>
+        <div style="display:flex; gap:8px;">
+          <button id="modeSingleBtn" class="active-toggle" onclick="setViewMode('single')">單一演算法觀察</button>
+          <button id="modeCompareBtn" onclick="setViewMode('compare')">FIFO vs. LRU 同步對照</button>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <div>
+          <label for="refInput">Reference String（頁面存取序列，以逗號或空白分隔）</label>
+          <input id="refInput" type="text" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2" />
+        </div>
+        <div>
+          <label for="frameInput">Frame 數量（1 ～ 8）</label>
+          <input id="frameInput" type="number" min="1" max="8" value="3" />
+        </div>
+        <div id="algoSelectWrap">
+          <label for="algoSelect">置換演算法</label>
+          <select id="algoSelect">
+            <option value="FIFO">FIFO（先進先出）</option>
+            <option value="LRU">LRU（最近最少使用）</option>
+            <option value="CLOCK">Clock（Second-Chance 延伸）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="primary" onclick="runSimulation(true)">▶ 開始模擬（顯示完整結果）</button>
+        <button onclick="runSimulation(false)">⏭ 從第 1 步開始逐步播放</button>
+        <span style="color:var(--muted); font-size:12px; margin-left:4px;">快速載入測試案例：</span>
+        <button class="preset" onclick="loadPreset(1)">案例 A：FIFO vs LRU 經典差異</button>
+        <button class="preset" onclick="loadPreset(2)">案例 B：常見序列測試</button>
+      </div>
+
+      <div id="errorMsg" class="error-banner"></div>
+    </section>
+
+    <!-- 單一演算法模擬區 -->
+    <section id="singleView" class="card">
+      <div class="card-title">
+        <span id="singleAlgoTitle">2. 執行過程與視覺化（FIFO）</span>
+      </div>
+
+      <div class="playback-bar">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button onclick="goToStep(0)">⏮ 第 1 步</button>
+          <button id="prevBtn" onclick="stepMove(-1)">◀ 上一步</button>
+          <button id="nextBtn" onclick="stepMove(1)">下一步 ▶</button>
+          <button id="playBtn" onclick="toggleAutoPlay()">⏯ 自動播放</button>
+          <button onclick="goToEnd()">⏭ 跳至最後</button>
+        </div>
+        <div class="step-indicator" id="stepIndicator">步驟 0 / 0</div>
+      </div>
+
+      <div id="reasonBox" class="reason-box">請點擊「開始模擬」查看結果。</div>
+
+      <div class="stats-grid" id="singleStats"></div>
+
+      <div style="font-size:13px; font-weight:700; color:var(--muted); margin-bottom:8px;">
+        目前記憶體 Frame 狀態
+      </div>
+      <div class="frames-visual" id="framesVisual"></div>
+
+      <div style="font-size:13px; font-weight:700; color:var(--muted); margin-bottom:8px;">
+        逐步存取紀錄表（橫向時間軸）
+      </div>
+      <div class="table-wrap" id="singleTableWrap"></div>
+    </section>
+
+    <!-- FIFO vs LRU 同步對照區 -->
+    <section id="compareView" class="card" style="display:none;">
+      <div class="card-title">
+        <span>2. FIFO vs. LRU 同步對照結果</span>
+      </div>
+      <div id="compareDiffBanner" class="diff-banner"></div>
+      <div class="compare-grid">
+        <div class="compare-panel" id="compareFifoPanel"></div>
+        <div class="compare-panel" id="compareLruPanel"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let viewMode = "single"; // 'single' | 'compare'
+    let simSteps = [];
+    let currentStepIdx = 0;
+    let autoPlayTimer = null;
+
+    function showError(msg) {
+      const el = document.getElementById("errorMsg");
+      el.textContent = msg;
+      el.style.display = "block";
+    }
+
+    function clearError() {
+      const el = document.getElementById("errorMsg");
+      el.textContent = "";
+      el.style.display = "none";
+    }
+
+    function parseInputs() {
+      clearError();
+      const raw = document.getElementById("refInput").value.trim();
+      if (!raw) {
+        showError("輸入錯誤：請至少輸入一個非負整數頁碼（例如：7, 0, 1, 2）。");
+        return null;
+      }
+
+      const tokens = raw.split(/[\s,]+/).filter(s => s !== "");
+      const refs = [];
+
+      for (const token of tokens) {
+        // 嚴格模式：只允許 0 與正整數（擋掉負數、小數、文字與符號）
+        if (!/^\d+$/.test(token)) {
+          showError(`輸入錯誤：「${token}」不是合法的頁碼。嚴格模式僅允許 0 與正整數（不可包含負數、小數或文字）。`);
+          return null;
+        }
+        const num = parseInt(token, 10);
+        if (num > 9999) {
+          showError(`輸入錯誤：頁碼「${token}」超過上限（0 ～ 9999），請輸入較小數值以維持版面正常顯示。`);
+          return null;
+        }
+        refs.push(String(num)); // 正規化前導零（例如 01 -> 1）
+      }
+
+      const frameRaw = document.getElementById("frameInput").value.trim();
+      if (!/^\d+$/.test(frameRaw)) {
+        showError("輸入錯誤：Frame 數量必須為 1 ～ 8 之間的正整數。");
+        return null;
+      }
+      const frames = parseInt(frameRaw, 10);
+      if (frames < 1 || frames > 8) {
+        showError("輸入錯誤：Frame 數量僅支援 1 ～ 8 之間的正整數。");
+        return null;
+      }
+
+      return { refs, frames };
+    }
+
+    // 核心演算法模擬器：回傳每一步的完整快照
+    function simulate(algo, refs, frameCount) {
+      const steps = [];
+      let frames = Array(frameCount).fill(null);
+      let fifoQueue = [];         // 記錄進入順序（存 frame index）
+      let lastUsed = Array(frameCount).fill(-1); // LRU 記錄最後使用時間
+      let refBits = Array(frameCount).fill(0);   // Clock 記錄 R-bit
+      let clockPtr = 0;
+
+      let hits = 0;
+      let faults = 0;
+
+      refs.forEach((page, step) => {
+        const hitIdx = frames.indexOf(page);
+        let status = "FAULT";
+        let changedIdx = -1;
+        let evictedPage = null;
+        let reason = "";
+
+        if (hitIdx !== -1) {
+          // Page Hit
+          status = "HIT";
+          hits++;
+          changedIdx = hitIdx;
+          if (algo === "LRU") {
+            lastUsed[hitIdx] = step;
+            reason = `Page "${page}" 已在 Frame ${hitIdx + 1} 中（Page Hit），並更新為「最近剛使用」。`;
+          } else if (algo === "CLOCK") {
+            refBits[hitIdx] = 1;
+            reason = `Page "${page}" 已在 Frame ${hitIdx + 1} 中（Page Hit），將其 Reference Bit 設為 1。`;
+          } else {
+            reason = `Page "${page}" 已存在於 Frame ${hitIdx + 1}（Page Hit），不需置換。`;
+          }
+        } else {
+          // Page Fault
+          status = "FAULT";
+          faults++;
+          const emptyIdx = frames.indexOf(null);
+
+          if (emptyIdx !== -1) {
+            // 仍有空 Frame
+            frames[emptyIdx] = page;
+            changedIdx = emptyIdx;
+            if (algo === "FIFO") fifoQueue.push(emptyIdx);
+            if (algo === "LRU") lastUsed[emptyIdx] = step;
+            if (algo === "CLOCK") {
+              refBits[emptyIdx] = 1;
+              clockPtr = (emptyIdx + 1) % frameCount;
+            }
+            reason = `Page "${page}" 不在記憶體中（Page Fault），直接載入空閒的 Frame ${emptyIdx + 1}。`;
+          } else {
+            // 需要置換
+            if (algo === "FIFO") {
+              const targetIdx = fifoQueue.shift();
+              evictedPage = frames[targetIdx];
+              frames[targetIdx] = page;
+              fifoQueue.push(targetIdx);
+              changedIdx = targetIdx;
+              reason = `Page "${page}" 發生 Page Fault！依 FIFO 原則，Frame ${targetIdx + 1} 的 Page "${evictedPage}" 最早進入，將其淘汰換入 "${page}"。`;
+            } else if (algo === "LRU") {
+              let lruIdx = 0;
+              for (let i = 1; i < frameCount; i++) {
+                if (lastUsed[i] < lastUsed[lruIdx]) lruIdx = i;
+              }
+              evictedPage = frames[lruIdx];
+              frames[lruIdx] = page;
+              lastUsed[lruIdx] = step;
+              changedIdx = lruIdx;
+              reason = `Page "${page}" 發生 Page Fault！依 LRU 原則，Frame ${lruIdx + 1} 的 Page "${evictedPage}" 最久未被存取，將其淘汰換入 "${page}"。`;
+            } else if (algo === "CLOCK") {
+              let secondChances = 0;
+              while (refBits[clockPtr] === 1) {
+                refBits[clockPtr] = 0;
+                secondChances++;
+                clockPtr = (clockPtr + 1) % frameCount;
+              }
+              const targetIdx = clockPtr;
+              evictedPage = frames[targetIdx];
+              frames[targetIdx] = page;
+              refBits[targetIdx] = 1;
+              clockPtr = (targetIdx + 1) % frameCount;
+              changedIdx = targetIdx;
+              reason = `Page "${page}" 發生 Page Fault！Clock 指標給予 ${secondChances} 個頁面第二次機會（R=1→0）後，淘汰 R=0 的 Frame ${targetIdx + 1}（Page "${evictedPage}"）。`;
+            }
+          }
+        }
+
+        steps.push({
+          step,
+          page,
+          status,
+          frames: [...frames],
+          changedIdx,
+          evictedPage,
+          reason,
+          hits,
+          faults,
+          lastUsed: [...lastUsed],
+          refBits: [...refBits],
+          clockPtr
+        });
+      });
+
+      return steps;
+    }
+
+    function setViewMode(mode) {
+      stopAutoPlay();
+      viewMode = mode;
+      document.getElementById("modeSingleBtn").classList.toggle("active-toggle", mode === "single");
+      document.getElementById("modeCompareBtn").classList.toggle("active-toggle", mode === "compare");
+      document.getElementById("algoSelectWrap").style.display = mode === "single" ? "block" : "none";
+      document.getElementById("singleView").style.display = mode === "single" ? "block" : "none";
+      document.getElementById("compareView").style.display = mode === "compare" ? "block" : "none";
+      runSimulation(true);
+    }
+
+    function loadPreset(id) {
+      if (id === 1) {
+        // 經典 FIFO (10 Faults) vs LRU (8 Faults)
+        document.getElementById("refInput").value = "7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2";
+        document.getElementById("frameInput").value = 3;
+      } else {
+        document.getElementById("refInput").value = "1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5";
+        document.getElementById("frameInput").value = 3;
+      }
+      runSimulation(true);
+    }
+
+    function runSimulation(jumpToEnd) {
+      stopAutoPlay();
+      const parsed = parseInputs();
+      if (!parsed) return; // 驗證失敗即停止，維持畫面原狀
+
+      const { refs, frames } = parsed;
+
+      if (viewMode === "single") {
+        const algo = document.getElementById("algoSelect").value;
+        document.getElementById("singleAlgoTitle").textContent = `2. 執行過程與視覺化（${algo}）`;
+        simSteps = simulate(algo, refs, frames);
+        currentStepIdx = jumpToEnd ? simSteps.length - 1 : 0;
+        renderSingleStep();
+      } else {
+        const fifoSteps = simulate("FIFO", refs, frames);
+        const lruSteps = simulate("LRU", refs, frames);
+        renderCompare(fifoSteps, lruSteps, frames);
+      }
+    }
+
+    function renderSingleStep() {
+      if (simSteps.length === 0) return;
+      const s = simSteps[currentStepIdx];
+      const algo = document.getElementById("algoSelect").value;
+      const total = currentStepIdx + 1;
+      const hitRate = ((s.hits / total) * 100).toFixed(1);
+      const faultRate = ((s.faults / total) * 100).toFixed(1);
+
+      document.getElementById("stepIndicator").textContent =
+        `步驟 ${currentStepIdx + 1} / ${simSteps.length}（目前存取：Page ${s.page}）`;
+
+      document.getElementById("prevBtn").disabled = currentStepIdx === 0;
+      document.getElementById("nextBtn").disabled = currentStepIdx === simSteps.length - 1;
+
+      const reasonBox = document.getElementById("reasonBox");
+      reasonBox.className = `reason-box ${s.status === "HIT" ? "hit" : "fault"}`;
+      reasonBox.textContent = s.reason;
+
+      document.getElementById("singleStats").innerHTML = `
+        <div class="stat-card"><div class="label">已存取次數</div><div class="value">${total}</div></div>
+        <div class="stat-card hit"><div class="label">Page Hit</div><div class="value">${s.hits} <span style="font-size:13px;">(${hitRate}%)</span></div></div>
+        <div class="stat-card fault"><div class="label">Page Fault</div><div class="value">${s.faults} <span style="font-size:13px;">(${faultRate}%)</span></div></div>
+      `;
+
+      // 即時 Frame 卡片
+      const framesVisual = document.getElementById("framesVisual");
+      framesVisual.innerHTML = s.frames.map((val, idx) => {
+        let cls = "frame-slot";
+        if (idx === s.changedIdx) cls += s.status === "HIT" ? " highlight-hit" : " highlight-new";
+        if (algo === "CLOCK" && idx === s.clockPtr) cls += " clock-pointer";
+
+        let meta = "";
+        if (val !== null) {
+          if (algo === "LRU") meta = `最後使用：第 ${s.lastUsed[idx] + 1} 步`;
+          if (algo === "CLOCK") meta = `R-bit = ${s.refBits[idx]}${idx === s.clockPtr ? " (指標)" : ""}`;
+        }
+        return `
+          <div class="${cls}">
+            <div class="frame-label">Frame ${idx + 1}</div>
+            <div class="frame-page">${val === null ? "—" : val}</div>
+            <div class="frame-meta">${meta}</div>
+          </div>
+        `;
+      }).join("");
+
+      // 步驟歷史表格（顯示 0..currentStepIdx）
+      document.getElementById("singleTableWrap").innerHTML =
+        buildHistoryTable(simSteps.slice(0, currentStepIdx + 1), s.frames.length, currentStepIdx);
+    }
+
+    function buildHistoryTable(stepsSubset, frameCount, highlightCol) {
+      let html = `<table><thead><tr><th>存取頁面</th>`;
+      stepsSubset.forEach((st, i) => {
+        html += `<th class="${i === highlightCol ? "col-current" : ""}">${st.page}</th>`;
+      });
+      html += `</tr></thead><tbody>`;
+
+      for (let f = 0; f < frameCount; f++) {
+        html += `<tr><th>Frame ${f + 1}</th>`;
+        stepsSubset.forEach((st, i) => {
+          const val = st.frames[f];
+          html += `<td class="${i === highlightCol ? "col-current" : ""}">${val === null ? "—" : val}</td>`;
+        });
+        html += `</tr>`;
+      }
+
+      html += `<tr><th>狀態</th>`;
+      stepsSubset.forEach((st, i) => {
+        const cls = st.status === "HIT" ? "cell-hit" : "cell-fault";
+        html += `<td class="${cls} ${i === highlightCol ? "col-current" : ""}">${st.status === "HIT" ? "Hit" : "Fault"}</td>`;
+      });
+      html += `</tr></tbody></table>`;
+      return html;
+    }
+
+    function renderCompare(fifoSteps, lruSteps, frameCount) {
+      const fLast = fifoSteps[fifoSteps.length - 1];
+      const lLast = lruSteps[lruSteps.length - 1];
+      const diff = fLast.faults - lLast.faults;
+
+      const banner = document.getElementById("compareDiffBanner");
+      if (diff === 0) {
+        banner.textContent = `在此輸入下，FIFO 與 LRU 的 Page Fault 次數相同（皆為 ${fLast.faults} 次）。可試試「案例 A」觀察兩者差異！`;
+      } else if (diff > 0) {
+        banner.textContent = `結果差異：LRU 表現較佳！LRU 僅發生 ${lLast.faults} 次 Page Fault，比 FIFO（${fLast.faults} 次）少了 ${diff} 次。`;
+      } else {
+        banner.textContent = `結果差異：在此序列下 FIFO（${fLast.faults} 次 Fault）反而比 LRU（${lLast.faults} 次 Fault）少了 ${Math.abs(diff)} 次！`;
+      }
+
+      document.getElementById("compareFifoPanel").innerHTML = `
+        <h3><span>FIFO 演算法</span><span style="color:#dc2626;">Fault: ${fLast.faults} ｜ Hit: ${fLast.hits}</span></h3>
+        <div class="table-wrap">${buildHistoryTable(fifoSteps, frameCount, -1)}</div>
+      `;
+      document.getElementById("compareLruPanel").innerHTML = `
+        <h3><span>LRU 演算法</span><span style="color:#16a34a;">Fault: ${lLast.faults} ｜ Hit: ${lLast.hits}</span></h3>
+        <div class="table-wrap">${buildHistoryTable(lruSteps, frameCount, -1)}</div>
+      `;
+    }
+
+    function stepMove(delta) {
+      stopAutoPlay();
+      const next = currentStepIdx + delta;
+      if (next >= 0 && next < simSteps.length) {
+        currentStepIdx = next;
+        renderSingleStep();
+      }
+    }
+
+    function goToStep(idx) {
+      stopAutoPlay();
+      if (simSteps.length > 0) {
+        currentStepIdx = idx;
+        renderSingleStep();
+      }
+    }
+
+    function goToEnd() {
+      stopAutoPlay();
+      if (simSteps.length > 0) {
+        currentStepIdx = simSteps.length - 1;
+        renderSingleStep();
+      }
+    }
+
+    function toggleAutoPlay() {
+      if (autoPlayTimer) {
+        stopAutoPlay();
+        return;
+      }
+      if (currentStepIdx >= simSteps.length - 1) currentStepIdx = 0;
+      document.getElementById("playBtn").textContent = "⏸ 暫停播放";
+      autoPlayTimer = setInterval(() => {
+        if (currentStepIdx < simSteps.length - 1) {
+          currentStepIdx++;
+          renderSingleStep();
+        } else {
+          stopAutoPlay();
+        }
+      }, 950);
+    }
+
+    function stopAutoPlay() {
+      if (autoPlayTimer) {
+        clearInterval(autoPlayTimer);
+        autoPlayTimer = null;
+      }
+      const btn = document.getElementById("playBtn");
+      if (btn) btn.textContent = "⏯ 自動播放";
+    }
+
+    // 頁面載入時自動執行一次預設模擬
+    window.addEventListener("DOMContentLoaded", () => runSimulation(true));
+  </script>
+</body>
+</html>
