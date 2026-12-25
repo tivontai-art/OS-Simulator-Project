@@ -86,6 +86,7 @@
       border-radius: 12px;
       padding: 20px;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      min-width: 0;
     }
 
     .card-title {
@@ -105,8 +106,14 @@
       grid-template-columns: 2fr 1fr 1.2fr;
       gap: 14px;
     }
+    .controls-grid.compare-mode {
+      grid-template-columns: 2fr 1fr;
+    }
+    .controls-grid > div {
+      min-width: 0;
+    }
     @media (max-width: 768px) {
-      .controls-grid { grid-template-columns: 1fr; }
+      .controls-grid, .controls-grid.compare-mode { grid-template-columns: 1fr; }
     }
 
     label {
@@ -169,6 +176,11 @@
       background: #0f172a;
       color: #fff;
       border-color: #0f172a;
+    }
+    button.active-toggle:hover:not(:disabled) {
+      background: #1e293b;
+      color: #fff;
+      border-color: #1e293b;
     }
 
     /* 錯誤訊息提示框 */
@@ -249,7 +261,7 @@
       margin-bottom: 18px;
     }
     .frame-slot {
-      min-width: 100px;
+      min-width: 112px;
       padding: 12px;
       border-radius: 10px;
       border: 2px solid var(--border);
@@ -292,8 +304,18 @@
       border-bottom: 1px solid var(--border);
       border-right: 1px solid var(--border);
       min-width: 54px;
+      white-space: nowrap;
     }
     th { background: #f1f5f9; font-weight: 700; color: var(--muted); }
+    th:first-child {
+      width: 92px;
+      min-width: 82px;
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      background: #f1f5f9;
+      box-shadow: 1px 0 0 var(--border);
+    }
     td:last-child, th:last-child { border-right: none; }
     tr:last-child td { border-bottom: none; }
 
@@ -304,17 +326,15 @@
     /* 同步對照區 */
     .compare-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr;
       gap: 16px;
-    }
-    @media (max-width: 900px) {
-      .compare-grid { grid-template-columns: 1fr; }
     }
     .compare-panel {
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 14px;
       background: #fafafa;
+      min-width: 0;
     }
     .compare-panel h3 {
       margin: 0 0 10px;
@@ -322,6 +342,13 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .compare-panel .reason-box {
+      padding: 8px 12px;
+      font-size: 13px;
+      margin-bottom: 10px;
     }
     .diff-banner {
       padding: 10px 14px;
@@ -346,13 +373,13 @@
     <section class="card">
       <div class="card-title">
         <span>1. 參數設定與測試案例（嚴格模式：僅限 0 ～ 9999 整數）</span>
-        <div style="display:flex; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button id="modeSingleBtn" class="active-toggle" onclick="setViewMode('single')">單一演算法觀察</button>
           <button id="modeCompareBtn" onclick="setViewMode('compare')">FIFO vs. LRU 同步對照</button>
         </div>
       </div>
 
-      <div class="controls-grid">
+      <div id="controlsGrid" class="controls-grid">
         <div>
           <label for="refInput">Reference String（頁面存取序列，以逗號或空白分隔）</label>
           <input id="refInput" type="text" value="7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2" />
@@ -363,7 +390,7 @@
         </div>
         <div id="algoSelectWrap">
           <label for="algoSelect">置換演算法</label>
-          <select id="algoSelect">
+          <select id="algoSelect" onchange="runSimulation(true)">
             <option value="FIFO">FIFO（先進先出）</option>
             <option value="LRU">LRU（最近最少使用）</option>
             <option value="CLOCK">Clock（Second-Chance 延伸）</option>
@@ -373,10 +400,10 @@
 
       <div class="btn-row">
         <button class="primary" onclick="runSimulation(true)">▶ 開始模擬（顯示完整結果）</button>
-        <button onclick="runSimulation(false)">⏭ 從第 1 步開始逐步播放</button>
+        <button id="stepStartBtn" onclick="startStepByStep()">⏮ 從第 1 步開始逐步播放</button>
         <span style="color:var(--muted); font-size:12px; margin-left:4px;">快速載入測試案例：</span>
         <button class="preset" onclick="loadPreset(1)">案例 A：FIFO vs LRU 經典差異</button>
-        <button class="preset" onclick="loadPreset(2)">案例 B：常見序列測試</button>
+        <button class="preset" onclick="loadPreset(2)">案例 B：Belady's Anomaly 測試</button>
       </div>
 
       <div id="errorMsg" class="error-banner"></div>
@@ -419,6 +446,16 @@
       <div class="card-title">
         <span>2. FIFO vs. LRU 同步對照結果</span>
       </div>
+      <div class="playback-bar">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button onclick="goToStep(0)">⏮ 第 1 步</button>
+          <button id="cPrevBtn" onclick="stepMove(-1)">◀ 上一步</button>
+          <button id="cNextBtn" onclick="stepMove(1)">下一步 ▶</button>
+          <button id="cPlayBtn" onclick="toggleAutoPlay()">⏯ 自動播放</button>
+          <button onclick="goToEnd()">⏭ 跳至最後</button>
+        </div>
+        <div class="step-indicator" id="cStepIndicator">步驟 0 / 0</div>
+      </div>
       <div id="compareDiffBanner" class="diff-banner"></div>
       <div class="compare-grid">
         <div class="compare-panel" id="compareFifoPanel"></div>
@@ -430,6 +467,9 @@
   <script>
     let viewMode = "single"; // 'single' | 'compare'
     let simSteps = [];
+    let compareFifoSteps = [];
+    let compareLruSteps = [];
+    let compareFrameCount = 3;
     let currentStepIdx = 0;
     let autoPlayTimer = null;
 
@@ -590,20 +630,30 @@
       return steps;
     }
 
-    function setViewMode(mode) {
+    function setViewMode(mode, skipRun) {
       stopAutoPlay();
       viewMode = mode;
       document.getElementById("modeSingleBtn").classList.toggle("active-toggle", mode === "single");
       document.getElementById("modeCompareBtn").classList.toggle("active-toggle", mode === "compare");
+      document.getElementById("controlsGrid").classList.toggle("compare-mode", mode === "compare");
       document.getElementById("algoSelectWrap").style.display = mode === "single" ? "block" : "none";
       document.getElementById("singleView").style.display = mode === "single" ? "block" : "none";
       document.getElementById("compareView").style.display = mode === "compare" ? "block" : "none";
-      runSimulation(true);
+      if (!skipRun) runSimulation(true);
+    }
+
+    function startStepByStep() {
+      stopAutoPlay();
+      const parsed = parseInputs();
+      if (!parsed) return;
+      runSimulation(false);
+      const targetId = viewMode === "single" ? "singleView" : "compareView";
+      document.getElementById(targetId).scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     function loadPreset(id) {
       if (id === 1) {
-        // 經典 FIFO (10 Faults) vs LRU (8 Faults)
+        // 經典 FIFO (10 Faults) vs LRU (9 Faults)
         document.getElementById("refInput").value = "7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2";
         document.getElementById("frameInput").value = 3;
       } else {
@@ -627,9 +677,11 @@
         currentStepIdx = jumpToEnd ? simSteps.length - 1 : 0;
         renderSingleStep();
       } else {
-        const fifoSteps = simulate("FIFO", refs, frames);
-        const lruSteps = simulate("LRU", refs, frames);
-        renderCompare(fifoSteps, lruSteps, frames);
+        compareFifoSteps = simulate("FIFO", refs, frames);
+        compareLruSteps = simulate("LRU", refs, frames);
+        compareFrameCount = frames;
+        currentStepIdx = jumpToEnd ? compareFifoSteps.length - 1 : 0;
+        renderCompareStep();
       }
     }
 
@@ -668,6 +720,8 @@
         if (val !== null) {
           if (algo === "LRU") meta = `最後使用：第 ${s.lastUsed[idx] + 1} 步`;
           if (algo === "CLOCK") meta = `R-bit = ${s.refBits[idx]}${idx === s.clockPtr ? " (指標)" : ""}`;
+        } else if (algo === "CLOCK" && idx === s.clockPtr) {
+          meta = "空框 (指標)";
         }
         return `
           <div class="${cls}">
@@ -708,53 +762,86 @@
       return html;
     }
 
-    function renderCompare(fifoSteps, lruSteps, frameCount) {
-      const fLast = fifoSteps[fifoSteps.length - 1];
-      const lLast = lruSteps[lruSteps.length - 1];
-      const diff = fLast.faults - lLast.faults;
+    function renderCompareStep() {
+      if (compareFifoSteps.length === 0 || compareLruSteps.length === 0) return;
+      const fCur = compareFifoSteps[currentStepIdx];
+      const lCur = compareLruSteps[currentStepIdx];
+      const isLast = currentStepIdx === compareFifoSteps.length - 1;
+      const diff = fCur.faults - lCur.faults;
 
+      document.getElementById("cStepIndicator").textContent =
+        `步驟 ${currentStepIdx + 1} / ${compareFifoSteps.length}（目前存取：Page ${fCur.page}）`;
+      document.getElementById("cPrevBtn").disabled = currentStepIdx === 0;
+      document.getElementById("cNextBtn").disabled = isLast;
+
+      const prefix = isLast ? "結果差異：" : `截至第 ${currentStepIdx + 1} 步：`;
       const banner = document.getElementById("compareDiffBanner");
       if (diff === 0) {
-        banner.textContent = `在此輸入下，FIFO 與 LRU 的 Page Fault 次數相同（皆為 ${fLast.faults} 次）。可試試「案例 A」觀察兩者差異！`;
+        banner.textContent = isLast
+          ? `在此輸入下，FIFO 與 LRU 的 Page Fault 次數相同（皆為 ${fCur.faults} 次）。可試試「案例 A」觀察兩者差異！`
+          : `${prefix}目前 FIFO 與 LRU 的 Page Fault 次數相同（皆為 ${fCur.faults} 次）。`;
       } else if (diff > 0) {
-        banner.textContent = `結果差異：LRU 表現較佳！LRU 僅發生 ${lLast.faults} 次 Page Fault，比 FIFO（${fLast.faults} 次）少了 ${diff} 次。`;
+        banner.textContent = `${prefix}LRU 表現較佳！LRU 僅發生 ${lCur.faults} 次 Page Fault，比 FIFO（${fCur.faults} 次）少了 ${diff} 次。`;
       } else {
-        banner.textContent = `結果差異：在此序列下 FIFO（${fLast.faults} 次 Fault）反而比 LRU（${lLast.faults} 次 Fault）少了 ${Math.abs(diff)} 次！`;
+        banner.textContent = `${prefix}在此序列下 FIFO（${fCur.faults} 次 Fault）反而比 LRU（${lCur.faults} 次 Fault）少了 ${Math.abs(diff)} 次！`;
       }
 
+      const fifoColor = diff === 0 ? "#475569" : (diff < 0 ? "#16a34a" : "#dc2626");
+      const lruColor = diff === 0 ? "#475569" : (diff > 0 ? "#16a34a" : "#dc2626");
+
       document.getElementById("compareFifoPanel").innerHTML = `
-        <h3><span>FIFO 演算法</span><span style="color:#dc2626;">Fault: ${fLast.faults} ｜ Hit: ${fLast.hits}</span></h3>
-        <div class="table-wrap">${buildHistoryTable(fifoSteps, frameCount, -1)}</div>
+        <h3><span>FIFO 演算法</span><span style="color:${fifoColor};">Fault: ${fCur.faults} ｜ Hit: ${fCur.hits}</span></h3>
+        <div class="reason-box ${fCur.status === "HIT" ? "hit" : "fault"}">${fCur.reason}</div>
+        <div class="table-wrap">${buildHistoryTable(compareFifoSteps.slice(0, currentStepIdx + 1), compareFrameCount, currentStepIdx)}</div>
       `;
       document.getElementById("compareLruPanel").innerHTML = `
-        <h3><span>LRU 演算法</span><span style="color:#16a34a;">Fault: ${lLast.faults} ｜ Hit: ${lLast.hits}</span></h3>
-        <div class="table-wrap">${buildHistoryTable(lruSteps, frameCount, -1)}</div>
+        <h3><span>LRU 演算法</span><span style="color:${lruColor};">Fault: ${lCur.faults} ｜ Hit: ${lCur.hits}</span></h3>
+        <div class="reason-box ${lCur.status === "HIT" ? "hit" : "fault"}">${lCur.reason}</div>
+        <div class="table-wrap">${buildHistoryTable(compareLruSteps.slice(0, currentStepIdx + 1), compareFrameCount, currentStepIdx)}</div>
       `;
+    }
+
+    function getActiveLength() {
+      return viewMode === "single" ? simSteps.length : compareFifoSteps.length;
+    }
+
+    function renderActiveStep() {
+      if (viewMode === "single") renderSingleStep();
+      else renderCompareStep();
     }
 
     function stepMove(delta) {
       stopAutoPlay();
+      const len = getActiveLength();
       const next = currentStepIdx + delta;
-      if (next >= 0 && next < simSteps.length) {
+      if (next >= 0 && next < len) {
         currentStepIdx = next;
-        renderSingleStep();
+        renderActiveStep();
       }
     }
 
     function goToStep(idx) {
       stopAutoPlay();
-      if (simSteps.length > 0) {
+      if (getActiveLength() > 0) {
         currentStepIdx = idx;
-        renderSingleStep();
+        renderActiveStep();
       }
     }
 
     function goToEnd() {
       stopAutoPlay();
-      if (simSteps.length > 0) {
-        currentStepIdx = simSteps.length - 1;
-        renderSingleStep();
+      const len = getActiveLength();
+      if (len > 0) {
+        currentStepIdx = len - 1;
+        renderActiveStep();
       }
+    }
+
+    function setPlayBtnsText(text) {
+      const btn1 = document.getElementById("playBtn");
+      const btn2 = document.getElementById("cPlayBtn");
+      if (btn1) btn1.textContent = text;
+      if (btn2) btn2.textContent = text;
     }
 
     function toggleAutoPlay() {
@@ -762,12 +849,14 @@
         stopAutoPlay();
         return;
       }
-      if (currentStepIdx >= simSteps.length - 1) currentStepIdx = 0;
-      document.getElementById("playBtn").textContent = "⏸ 暫停播放";
+      const len = getActiveLength();
+      if (len <= 1) return;
+      if (currentStepIdx >= len - 1) currentStepIdx = 0;
+      setPlayBtnsText("⏸ 暫停播放");
       autoPlayTimer = setInterval(() => {
-        if (currentStepIdx < simSteps.length - 1) {
+        if (currentStepIdx < getActiveLength() - 1) {
           currentStepIdx++;
-          renderSingleStep();
+          renderActiveStep();
         } else {
           stopAutoPlay();
         }
@@ -779,8 +868,7 @@
         clearInterval(autoPlayTimer);
         autoPlayTimer = null;
       }
-      const btn = document.getElementById("playBtn");
-      if (btn) btn.textContent = "⏯ 自動播放";
+      setPlayBtnsText("⏯ 自動播放");
     }
 
     // 頁面載入時自動執行一次預設模擬

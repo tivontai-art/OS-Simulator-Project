@@ -84,6 +84,7 @@
       border-radius: 12px;
       padding: 20px;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+      min-width: 0;
     }
 
     .card-title {
@@ -121,6 +122,7 @@
     button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
     button.primary:hover:not(:disabled) { background: var(--primary-hover); }
     button.active-toggle { background: #0f172a; color: #fff; border-color: #0f172a; }
+    button.active-toggle:hover:not(:disabled) { background: #1e293b; color: #fff; border-color: #1e293b; }
     button.preset { background: var(--accent-bg); color: #1e40af; border-color: var(--accent-border); }
     button.preset:hover:not(:disabled) { background: #dbeafe; }
     button.danger-outline { color: #b91c1c; border-color: #fca5a5; background: #fef2f2; }
@@ -375,12 +377,14 @@
         </div>
       </div>
 
-      <div class="btn-row">
+      <div class="btn-row" style="margin-bottom:10px;">
         <button class="danger-outline" onclick="resetSim()">↺ 重置模擬（counter = 0）</button>
-        <span style="color:var(--muted); font-size:12px; margin-left:4px;">一鍵教學劇本：</span>
+      </div>
+      <div class="btn-row">
+        <span style="color:var(--muted); font-size:12px; font-weight:700;">一鍵教學劇本：</span>
         <button class="preset" onclick="runDemo('lostUpdate')">▶ 自動重現 Lost Update（無鎖：0 → 1）</button>
         <button class="preset" onclick="runDemo('mutexSafe')">▶ 自動驗證 Mutex 保護（有鎖：0 → 2）</button>
-	<button class="preset" onclick="runDemo('noLockLucky')">▶ 無鎖安全交錯（運氣好：0 → 2）</button>
+        <button class="preset" onclick="runDemo('noLockLucky')">▶ 無鎖安全交錯（運氣好：0 → 2）</button>
       </div>
     </section>
 
@@ -511,6 +515,11 @@
 
     function getStepsList() {
       return mode === "mutex" ? MUTEX_STEPS : NOLOCK_STEPS;
+    }
+
+    function manualStepThread(tid) {
+      stopDemo();
+      stepThread(tid);
     }
 
     function stepThread(tid) {
@@ -681,6 +690,9 @@
       const banner = document.getElementById("statusBanner");
       const bothDone = threads.A.status === "DONE" && threads.B.status === "DONE";
       const bothInCS = mode === "nolock" && isInCriticalSection(threads.A) && isInCriticalSection(threads.B);
+      const staleThread = mode === "nolock"
+        ? [threads.A, threads.B].find(t => t.status === "READY" && t.loadedVersion !== null && t.loadedVersion < counterVersion && t.pc < getStepsList().length)
+        : null;
 
       if (lostUpdateOccurred) {
         banner.className = "status-banner error";
@@ -692,6 +704,9 @@
         banner.textContent = mode === "mutex"
           ? `✅ 驗證成功（Mutex 模式）：透過互斥鎖保護 Critical Section，兩個 Thread 依序完成更新，counter 正確為 2！`
           : `✅ 模擬完成：本次交錯順序未發生同時寫入衝突，counter 結果為 2。可點「自動重現 Lost Update」觀察衝突情況。`;
+      } else if (staleThread) {
+        banner.className = "status-banner warn";
+        banner.textContent = `⚠️ Race Condition 警告：${staleThread.name} 暫存器持有舊版 counter 值，後續寫回（STORE）將會覆蓋已更新的 counter（${counter}），造成 Lost Update！`;
       } else if (bothInCS) {
         banner.className = "status-banner warn";
         banner.textContent = `⚠️ Race Condition 警告：Thread A 與 Thread B 目前正同時處於 Critical Section（LOAD → STORE 之間），接下來寫回將發生覆寫！`;
@@ -781,7 +796,7 @@
           <span class="reg-val">${t.reg === null ? "—" : t.reg}</span>
         </div>
         <ul class="steps-list">${stepsHtml}</ul>
-        <button class="primary exec-btn" onclick="stepThread('${tid}')" ${btnDisabled ? "disabled" : ""}>
+        <button class="primary exec-btn" onclick="manualStepThread('${tid}')" ${btnDisabled ? "disabled" : ""}>
           ${btnLabel}
         </button>
       `;
